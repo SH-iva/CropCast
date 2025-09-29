@@ -1,0 +1,81 @@
+version: '3.8'
+
+services:
+  db:
+    image: postgis/postgis
+    container_name: postgres_db
+    environment:
+      POSTGRES_USER: user
+      POSTGRES_PASSWORD: password
+      POSTGRES_DB: agrimate
+    volumes:
+      - ./database/init.sql:/docker-entrypoint-initdb.d/init.sql
+    ports:
+      - "5432:5432"
+    restart: always
+
+  weather_service:
+    build: ./backend/weather_service
+    container_name: weather_service
+    ports:
+      - "8001:8000"
+    environment:
+      - DATABASE_URL=postgresql://user:password@db:5432/agrimate
+      - OPENWEATHER_API_KEY=your_openweather_api_key # Add your API key here
+    depends_on:
+      - db
+    restart: on-failure
+
+  ml_inference_service:
+    build: ./backend/ml_inference_service
+    container_name: ml_inference_service
+    ports:
+      - "8002:8000"
+    restart: on-failure
+
+  recommendation_engine:
+    build: ./backend/recommendation_engine
+    container_name: recommendation_engine
+    ports:
+      - "8003:8000"
+    environment:
+      - DATABASE_URL=postgresql://user:password@db:5432/agrimate
+    depends_on:
+      - db
+    restart: on-failure
+
+  alert_service:
+    build: ./backend/alert_service
+    container_name: alert_service
+    ports:
+      - "8004:8000"
+    environment:
+      - DATABASE_URL=postgresql://user:password@db:5432/agrimate
+      # Add Twilio or another SMS/WhatsApp API provider's credentials
+      # - TWILIO_ACCOUNT_SID=your_sid
+      # - TWILIO_AUTH_TOKEN=your_token
+      # - TWILIO_PHONE_NUMBER=your_twilio_number
+    depends_on:
+      - db
+    restart: on-failure
+
+  api_gateway:
+    build: ./backend/api_gateway
+    container_name: api_gateway
+    ports:
+      - "8000:8000"
+    restart: always
+
+  frontend:
+    build:
+      context: ./frontend
+      dockerfile: Dockerfile
+    container_name: frontend_app
+    ports:
+      - "3000:3000"
+    depends_on:
+      - api_gateway
+    restart: always
+
+volumes:
+  postgres_data:
